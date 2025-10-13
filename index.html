@@ -494,22 +494,29 @@
             pagesWrapper.innerHTML = '';
             renderedPages.clear();
             
+            // Create all canvas elements first to maintain order
+            const canvases = [];
             for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-                await renderPage(pageNum);
-            }
-        }
-
-        async function renderPage(pageNum) {
-            try {
-                if (renderedPages.has(pageNum)) return;
-                
-                const page = await pdfDoc.getPage(pageNum);
-                const viewport = page.getViewport({ scale: scale });
-                
-                // Create canvas for this page
                 const canvas = document.createElement('canvas');
                 canvas.className = 'pdf-page';
                 canvas.id = `page-${pageNum}`;
+                canvas.dataset.pageNum = pageNum;
+                pagesWrapper.appendChild(canvas);
+                canvases.push(canvas);
+            }
+            
+            // Now render each page into its pre-positioned canvas
+            for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+                await renderPage(pageNum, canvases[pageNum - 1]);
+            }
+        }
+
+        async function renderPage(pageNum, canvas) {
+            try {
+                const page = await pdfDoc.getPage(pageNum);
+                const viewport = page.getViewport({ scale: scale });
+                
+                // Set canvas dimensions
                 canvas.height = viewport.height;
                 canvas.width = viewport.width;
                 
@@ -520,7 +527,6 @@
                     viewport: viewport
                 };
                 
-                pagesWrapper.appendChild(canvas);
                 await page.render(renderContext).promise;
                 renderedPages.add(pageNum);
             } catch (error) {
